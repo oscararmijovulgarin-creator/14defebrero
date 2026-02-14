@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, landscape-primary">
+    <title>Oscar & Analía: Crónicas</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.9.6/lottie.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+    <style>
+        :root { --pink: #ff007f; --cyan: #00f2ff; --bg: #050508; --gold: #ffd700; }
+        body, html { margin: 0; padding: 0; background: var(--bg); color: white; font-family: 'VT323', monospace; height: 100vh; overflow: hidden; }
+
+        /* Pantalla de Inicio */
+        #start-screen { position: fixed; inset: 0; z-index: 9999; background: #000; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+        
+        /* Advertencia Giro */
+        #warning { display: none; position: fixed; inset: 0; background: #000; z-index: 9000; flex-direction: column; justify-content: center; align-items: center; text-align: center; color: var(--pink); border: 10px solid var(--pink); box-sizing: border-box; }
+        @media (orientation: portrait) { #warning { display: flex; } }
+
+        /* Contenedor Maestro */
+        #master { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; transition: 0.8s; }
+        .blur-bw { filter: grayscale(1) blur(10px); pointer-events: none; }
+
+        /* Estante de Libros */
+        .shelf { display: flex; gap: 40px; z-index: 10; }
+        .book { width: 160px; height: 240px; cursor: pointer; border: 3px solid transparent; transition: 0.3s; border-radius: 12px; object-fit: cover; box-shadow: 0 10px 20px rgba(0,0,0,0.5); }
+        .book.locked { filter: grayscale(1) brightness(0.2); cursor: not-allowed; }
+        .book.active:hover { border-color: var(--cyan); transform: translateY(-15px); box-shadow: 0 0 25px var(--cyan); }
+
+        /* Área de Interacción (Donde van los GIFs) */
+        #interaction-area { 
+            width: 100%; height: 100%; 
+            display: flex; justify-content: center; align-items: center; 
+            position: relative; 
+            background-size: contain; background-position: center;
+            transition: background-image 0.5s ease-in-out;
+        }
+        .book.locked { 
+            filter: grayscale(1) brightness(0.2); 
+            cursor: not-allowed; 
+            pointer-events: none; /* Esto evita que el clic funcione */
+        }
+        /* Cuadro de Diálogo */
+        #dialogue-ui { 
+            position: fixed; bottom: 20px; width: 85%; height: 130px; 
+            background: rgba(0,0,0,0.92); border-left: 8px solid var(--pink); 
+            padding: 20px; box-sizing: border-box; font-size: 28px; 
+            z-index: 2000; display: flex; justify-content: space-between; align-items: center;
+            box-shadow: 0 -5px 15px rgba(0,0,0,0.5);
+        }
+        #btn-next-dialogue { color: var(--cyan); cursor: pointer; font-size: 40px; animation: pulse 0.8s infinite; padding: 0 20px; user-select: none; }
+
+        /* Elementos del Museo */
+        .artwork { width: 140px; height: 190px; border: 3px solid #333; margin: 0 20px; cursor: pointer; display: flex; align-items: center; justify-content: center; background: #111; transition: 0.4s; font-size: 18px; text-align: center; }
+        .artwork.revealed { border-color: var(--pink); box-shadow: 0 0 20px var(--pink); }
+
+        /* Cielo de Estrellas */
+        .star { 
+            position: absolute; cursor: pointer; font-size: 12px; color: white;
+            text-shadow: 0 0 10px #fff, 0 0 20px var(--cyan); 
+            animation: twinkle 1.5s infinite alternate; transition: 0.3s;
+        }
+        .star:hover { transform: scale(1.5); color: var(--gold); }
+
+        /* Modales */
+        #special-modal { 
+            display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); 
+            width: 550px; background: #0a0a0a; border: 3px solid var(--pink); z-index: 5000; padding: 30px; 
+            box-shadow: 0 0 40px rgba(255, 0, 127, 0.6);
+        }
+        .close-modal { position: absolute; top: 10px; right: 20px; cursor: pointer; color: var(--pink); font-size: 35px; }
+
+        /* Botón Terminar */
+        .btn-finish-story { 
+            position: absolute; bottom: 170px; right: 50px; background: #000; border: 2px solid var(--cyan); color: var(--cyan);
+            padding: 12px 30px; font-family: 'VT323'; font-size: 24px; cursor: pointer; transition: 0.3s; z-index: 2500;
+        }
+        .btn-finish-story:hover { background: var(--cyan); color: #000; box-shadow: 0 0 20px var(--cyan); }
+
+        /* Overlay Volver */
+        #overlay-finish { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 8000; flex-direction: column; justify-content: center; align-items: center; }
+        .btn-big { background: var(--pink); color: white; border: none; padding: 25px 50px; font-size: 35px; font-family: inherit; cursor: pointer; border-radius: 8px; box-shadow: 0 5px 0 #900; }
+        .btn-big:active { transform: translateY(4px); box-shadow: none; }
+
+        #oscar-lottie { position: absolute; bottom: 120px; left: 40px; width: 150px; height: 150px; z-index: 1500; pointer-events: none; }
+
+        @keyframes twinkle { from { opacity: 0.4; transform: scale(0.9); } to { opacity: 1; transform: scale(1.1); } }
+        @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.2); } }
+    </style>
+</head>
+<body>
+
+    <div id="start-screen">
+        <h1 style="color: var(--cyan); font-size: 50px;">HISTORIAS LINDAS</h1>
+        <button class="btn-big" onclick="initGame()">ACTIVAR SONIDO Y EMPEZAR</button>
+    </div>
+
+    <div id="warning"><h1>GIRA LA PANTALLA 🔄<br><span style="font-size: 20px;">Oscar necesita espacio para contarte esto...</span></h1></div>
+
+    <div id="master">
+        <div id="oscar-lottie"></div>
+        <div id="interaction-area"></div>
+        <div id="dialogue-ui">
+            <div id="typewriter-text"></div>
+            <div id="btn-next-dialogue" onclick="nextText()">▶</div>
+        </div>
+    </div>
+
+    <div id="special-modal">
+        <span class="close-modal" onclick="closeModal()">X</span>
+        <div id="modal-body" style="display:flex; gap:25px; align-items:center;">
+            <img id="modal-img" src="" style="width:220px; border:3px solid var(--pink); display:none; border-radius: 5px;">
+            <p id="modal-text" style="font-size:26px; line-height: 1.2;"></p>
+        </div>
+    </div>
+
+    <div id="overlay-finish">
+        <button class="btn-big" onclick="backToLibrary()">VOLVER AL CAMINO DE LIBROS</button>
+    </div>
+
+<script>
+    // --- CONFIGURACIÓN DE AUDIO ---
+    const bgMusic = new Audio('cucomusica.mp3');
+    bgMusic.loop = true;
+    const typeSfx = new Audio('tecleado1.mp3');
+
+    // --- VARIABLES DE ESTADO ---
+    let currentStory = "LOBBY";
+    let textIndex = 0;
+    let isTyping = false;
+    let unlockedProgress = 0;
+    let typingInterval;
+
+    // --- SCRIPTS CON GIFs ---
+    const scripts = {
+        LOBBY: [
+            "Oscar se encuentra frente a tres libros...",
+            "Parecen contener fragmentos de una historia mayor.",
+            "Haz clic en el primer libro para comenzar."
+        ],
+        MUSEO: [
+            { text: "Érase una vez Oscar, que un día se preguntó...", gif: "preguntando.gif" },
+            { text: "¿Habrá algo más lindo que el atardecer?", gif: "atardecer.webp" },
+            { text: "Entonces fue donde se supone que hay puro arte.", gif: "museo.gif" },
+            { text: "Vio tres obras... revísalas una por una.", gif: "esta.gif" }
+        ],
+        ESTRELLAS: [
+            { text: "Érase una vez Oscar que un día decidió ver las estrellas.", gif: "noche.gif" },
+            { text: "Cada una brilla con un pensamiento especial.", gif: "universo.gif" },
+            { text: "Toca las estrellas para leerlos.", gif: "universo.gif" }
+        ],
+        ROMANCE: [
+            { text: "Érase una vez un chico llamado Oscar...", gif: "oscar.gif" },
+            { text: "Quería comprarle un regalo especial a Analía por el último día de clases.", gif: "floresmp4.jpg" },
+            { text: "Lo venía pensando desde el 1 de enero...", gif: "calendario.gif" },
+            { text: "Porque tenía un propósito: ver tu linda y bonita sonrisa.", gif: "sonrisa.jpeg" },
+            { text: "Tu felicidad que alimenta a la mía.", gif: "feliz.gif" },
+            { text: "Tus ojos que contentos brillan con una luz febril como luz de sol.", gif: "webiwabo.jpeg" },
+            { text: "Cada latido de mi corazón lleva tu nombre.", gif: "200w.gif" },
+            { text: "Te amo.", gif: "final.gif" }
+        ]
+    };
+
+    function initGame() {
+        document.getElementById('start-screen').style.display = 'none';
+        bgMusic.play().catch(e => console.log("Audio play blocked"));
+        loadLottie();
+        showLibrary();
+    }
+
+    function loadLottie() {
+        lottie.loadAnimation({
+            container: document.getElementById('oscar-lottie'),
+            renderer: 'svg', loop: true, autoplay: true,
+            path: 'oscar_anim.json'
+        });
+    }
+
+    // --- LÓGICA DE TEXTO Y GIFs ---
+function typeWriter(content) {
+    clearInterval(typingInterval);
+    isTyping = true;
+    let i = 0;
+    const container = document.getElementById('typewriter-text');
+    container.innerHTML = "";
+
+    const textToShow = (typeof content === 'object') ? content.text : content;
+    
+    if (typeof content === 'object' && content.gif) {
+        document.getElementById('interaction-area').style.backgroundImage = `url('${content.gif}')`;
+    }
+
+    // --- MEJORA DE SONIDO INSTANTÁNEO ---
+    // Reproducimos un primer sonido justo aquí para que coincida con el click
+    typeSfx.currentTime = 0;
+    typeSfx.play().catch(e => {});
+
+    typingInterval = setInterval(() => {
+        if (i < textToShow.length) {
+            container.innerHTML += textToShow.charAt(i);
+            
+            // Sonido para el resto de las letras
+            typeSfx.currentTime = 0;
+            typeSfx.play().catch(e => {});
+            
+            i++;
+        } else {
+            clearInterval(typingInterval);
+            isTyping = false;
+            
+            // NUEVA LÓGICA: Si terminaste los diálogos del LOBBY, desbloquea el primer libro
+            if (currentStory === "LOBBY" && textIndex === scripts.LOBBY.length - 1) {
+                unlockedProgress = 1;
+                showLibrary(); // Refrescamos la biblioteca para que el libro cambie de color
+            }
+
+            if(currentStory === "MUSEO" && textIndex === scripts.MUSEO.length - 1) showMuseumArt();
+        }
+    }, 10); // 40ms es una buena velocidad
+}
+
+    function nextText() {
+        if (isTyping) return;
+        const story = scripts[currentStory];
+        if (textIndex < story.length - 1) {
+            textIndex++;
+            typeWriter(story[textIndex]);
+        } else if (currentStory === "ROMANCE") {
+            finalTheEnd();
+        }
+    }
+
+    // --- INTERFACES ---
+        function showLibrary() {
+            currentStory = "LOBBY";
+            // Solo escribimos el texto si es la primera vez (textIndex 0)
+            if (textIndex === 0) {
+                typeWriter(scripts.LOBBY[0]);
+            }
+
+            document.getElementById('interaction-area').style.backgroundImage = "none";
+            document.getElementById('interaction-area').innerHTML = `
+                <div class="shelf">
+                    <img src="libro1.webp" class="book ${unlockedProgress >= 1 ? 'active' : 'locked'}" onclick="startStory('MUSEO')">
+                    <img src="libro2.jpg" class="book ${unlockedProgress >= 2 ? 'active' : 'locked'}" onclick="startStory('ESTRELLAS')">
+                    <img src="libro3.jpg" class="book ${unlockedProgress >= 3 ? 'active' : 'locked'}" onclick="startStory('ROMANCE')">
+                </div>`;
+        }
+
+    function startStory(name) {
+        if(name === 'ESTRELLAS' && unlockedProgress < 2) return;
+        if(name === 'ROMANCE' && unlockedProgress < 3) return;
+        currentStory = name; textIndex = 0;
+        document.getElementById('interaction-area').innerHTML = "";
+        typeWriter(scripts[name][0]);
+        if(name === "ESTRELLAS") createStarField();
+    }
+
+    function showMuseumArt() {
+    const area = document.getElementById('interaction-area');
+    // SUSTITUYE 'obra1.jpg', 'obra2.jpg' por tus nombres de archivo reales
+    area.innerHTML = `
+        <div class="artwork" onclick="revealArt(this, 1)">
+            <img src="imagen11.jpg" style="width:100%; height:100%; object-fit:cover;">
+        </div>
+        <div class="artwork" onclick="revealArt(this, 2)">
+            <img src="obra2.jpg" style="width:100%; height:100%; object-fit:cover;">
+        </div>
+        <div class="artwork" onclick="revealArt(this, 3)">
+            <img src="obra3.jpeg" style="width:100%; height:100%; object-fit:cover;">
+        </div>
+    `;
+}
+
+    function revealArt(el, id) {
+        if(id === 1) { el.innerText = "❌ Falta Color"; typeWriter("Oscar pensó: A esta le falta color..."); }
+        if(id === 2) { el.innerText = "📉 Marketing"; typeWriter("Oscar dijo: Esto es puro marketing..."); }
+        if(id === 3) {
+            openModal("obra3.jpeg", "Más que un atardecer, más que cualquier arte. Eres lo más hermoso que he visto en toda mi existencia.");
+            unlockedProgress = 2;
+            addFinishBtn();
+        }
+        el.classList.add('revealed');
+    }
+
+    function createStarField() {
+        const area = document.getElementById('interaction-area');
+        const msgs = ["Si me dieran un millón de vidas, en todas esas te elijo a ti", "Te cruzaste en mi camino y se me olvidó a donde iba", "Tu alegría contagia", "Siento tu calidez con verte sonreír", "Gracias por existir", "Tú dumiendo en tu pupitre, te ves tan bella y más que mil estrellas", "Se registra una persona muerta por amor, y ese soy yo pensando en ti", "Leo mi cuaderno de poemas y veo que no me los imagino yo, eran mis sentimientos hacia vos", "Me volvió loco tu forma de ser", "Tú eres mi cielo", "Desde que llegaste a mi vida iluminaste todo como un rayo"];
+        for(let i=0; i<30; i++) {
+            let s = document.createElement('div');
+            s.className = 'star'; s.innerHTML = "✦";
+            s.style.top = Math.random()*80 + "%";
+            s.style.left = Math.random()*90 + "%";
+            s.onclick = () => openModal(null, msgs[Math.floor(Math.random()*msgs.length)]);
+            area.appendChild(s);
+        }
+        addFinishBtn();
+    }
+
+    function addFinishBtn() {
+        if(document.querySelector('.btn-finish-story')) return;
+        let btn = document.createElement('button');
+        btn.className = "btn-finish-story";
+        btn.innerText = "TERMINAR";
+        btn.onclick = () => {
+            if(currentStory === "ESTRELLAS") unlockedProgress = 3;
+            document.getElementById('master').classList.add('blur-bw');
+            document.getElementById('overlay-finish').style.display = 'flex';
+        };
+        document.body.appendChild(btn);
+    }
+
+    function openModal(img, text) {
+        const mImg = document.getElementById('modal-img');
+        const mText = document.getElementById('modal-text');
+        if(img) { mImg.src = img; mImg.style.display = "block"; } else { mImg.style.display = "none"; }
+        mText.innerText = text;
+        document.getElementById('special-modal').style.display = 'block';
+    }
+
+    function closeModal() { document.getElementById('special-modal').style.display = 'none'; }
+
+    function backToLibrary() {
+        document.getElementById('master').classList.remove('blur-bw');
+        document.getElementById('overlay-finish').style.display = 'none';
+        const fBtn = document.querySelector('.btn-finish-story');
+        if(fBtn) fBtn.remove();
+        showLibrary();
+    }
+
+    function finalTheEnd() {
+        document.getElementById('master').style.transform = "scale(2)";
+        document.body.style.transition = "background 2s";
+        document.body.style.background = "#000";
+        setTimeout(() => {
+            document.body.innerHTML = "<div style='height:100vh; display:flex; justify-content:center; align-items:center; flex-direction:column; text-align:center;'> <h1 style='font-size:70px; color:var(--pink); margin:0;'>FELIZ 14 </h1> <p style='font-size:30px; color:var(--cyan);'>Analía ❤</p> </div>";
+        }, 2000);
+    }
+</script>
+</body>
+</html>
